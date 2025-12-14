@@ -1,0 +1,215 @@
+import datetime
+import json
+import os
+from datetime import date
+
+
+class TebrikSistemi:
+    def __init__(self, fayl_adi="tebrikler.json"):
+        self.fayl_adi = fayl_adi
+        self.istifadechiler = self.fayli_yukle()
+
+    def fayli_yukle(self):
+        """JSON faylından məlumatları yükləyir"""
+        if os.path.exists(self.fayl_adi):
+            with open(self.fayl_adi, 'r', encoding='utf-8') as fayl:
+                return json.load(fayl)
+        return []
+
+    def fayla_yaz(self):
+        """Məlumatları JSON faylına yazır"""
+        with open(self.fayl_adi, 'w', encoding='utf-8') as fayl:
+            json.dump(self.istifadechiler, fayl, ensure_ascii=False, indent=4)
+
+    def istifadechi_elave_et(self):
+        """Yeni istifadəçi əlavə edir"""
+        print("\n=== Yeni İstifadəçi Əlavə Et ===")
+        ad = input("Adınız: ")
+        soyad = input("Soyadınız: ")
+        email = input("E-poçt ünvanınız: ")
+
+        print("Doğum gününüzü daxil edin:")
+        gun = int(input("Gün (1-31): "))
+        ay = int(input("Ay (1-12): "))
+        il = int(input("İl (məs: 1990): "))
+
+
+        xususi_gunler = []
+        while True:
+            print("\nXüsusi gün əlavə etmək istəyirsinizmi? (Məs: Yeni il, Evlilik ildönümü)")
+            cavab = input("(h/y): ").lower()
+            if cavab != 'h':
+                break
+
+            gun_adi = input("Xüsusi günün adı: ")
+            xg_gun = int(input("Gün (1-31): "))
+            xg_ay = int(input("Ay (1-12): "))
+            xususi_gunler.append({
+                'ad': gun_adi,
+                'gun': xg_gun,
+                'ay': xg_ay
+            })
+            print(f"{gun_adi} günü əlavə edildi!")
+
+        istifadechi = {
+            'ad': ad,
+            'soyad': soyad,
+            'email': email,
+            'dogum_gunu': {
+                'gun': gun,
+                'ay': ay,
+                'il': il
+            },
+            'xususi_gunler': xususi_gunler,
+            'son_tebrik': {}
+        }
+
+        self.istifadechiler.append(istifadechi)
+        self.fayla_yaz()
+        print(f"\n✅ {ad} {soyad} sistəmə uğurla əlavə edildi!")
+
+    def bugunun_gunleri(self):
+        """Bugün qeyd olunan xüsusi günləri yoxlayır"""
+        bugun = datetime.date.today()
+        bugun_gun = bugun.day
+        bugun_ay = bugun.month
+
+        tebrik_ederkler = []
+
+        for istifadechi in self.istifadechiler:
+
+            if (istifadechi['dogum_gunu']['gun'] == bugun_gun and
+                    istifadechi['dogum_gunu']['ay'] == bugun_ay):
+                yash = bugun.year - istifadechi['dogum_gunu']['il']
+                mesaj = self.dogum_gunu_mesaji(istifadechi, yash)
+                tebrik_ederkler.append({
+                    'istifadechi': istifadechi,
+                    'mesaj': mesaj,
+                    'gun_nov': 'Doğum Günü'
+                })
+
+
+            for xususi_gun in istifadechi['xususi_gunler']:
+                if (xususi_gun['gun'] == bugun_gun and
+                        xususi_gun['ay'] == bugun_ay):
+                    mesaj = self.xususi_gun_mesaji(istifadechi, xususi_gun)
+                    tebrik_ederkler.append({
+                        'istifadechi': istifadechi,
+                        'mesaj': mesaj,
+                        'gun_nov': xususi_gun['ad']
+                    })
+
+        return tebrik_ederkler
+
+    def dogum_gunu_mesaji(self, istifadechi, yash):
+        """Doğum günü mesajı yaradır"""
+        ad = istifadechi['ad']
+        return f"""🎉 Sizin üçün xüsusi bir gün, {ad}!
+
+Sevimli {ad}, {yash} yaşınız mübərək olsun!
+Sağlamlıq, xoşbəxtlik və uğurlar sizinlə olsun.
+Xoş əməllər görməyinizə və yeni yaşınızın sizə
+xeyir-bərəkət gətirməsinə ümid edirik! 🎂🎁
+
+Sevgi ilə,
+Təbrik Botunuz"""
+
+    def xususi_gun_mesaji(self, istifadechi, xususi_gun):
+        """Xüsusi gün mesajı yaradır"""
+        ad = istifadechi['ad']
+        gun_adi = xususi_gun['ad']
+
+        mesajlar = {
+            'Yeni il': f"🎄 Yeni İliniz Mübarək, {ad}! Yeni il sizə sağlamlıq, xoşbəxtlik və uğurlar gətirsin!",
+            'Evlilik ildönümü': f"💑 Hörmətli {ad}, evlilik ildönümünüz mübərək olsun! Sevginiz daim artsın!",
+            'Əmək günü': f"👨‍💼 Hörmətli {ad}, əmək gününüz mübərək olsun! Uğurlarınız daim artsın!"
+        }
+
+        return mesajlar.get(gun_adi,
+                            f"🎉 Hörmətli {ad}, {gun_adi} gününüz mübərək olsun! Bu xüsusi gün sizə xoşbəxtlik gətirsin!")
+
+    def tebrik_gonder(self, tebrik):
+        """Təbrik mesajını göndərir (nümunə: konsola çap edir)"""
+        istifadechi = tebrik['istifadechi']
+        print("\n" + "=" * 50)
+        print(f"📧 MÜRAciət: {istifadechi['email']}")
+        print(f"🎯 Gün növü: {tebrik['gun_nov']}")
+        print(f"👤 İstifadəçi: {istifadechi['ad']} {istifadechi['soyad']}")
+        print("-" * 50)
+        print(tebrik['mesaj'])
+        print("=" * 50)
+
+
+    def gelen_tebrikleri_goster(self):
+        """Bu gün üçün təbrik ediləcək insanları göstərir"""
+        tebrikler = self.bugunun_gunleri()
+
+        if not tebrikler:
+            print("\n📅 Bu gün təbrik ediləcək heç kim yoxdur.")
+            return
+
+        print(f"\n🎉 Bugün {len(tebrikler)} nəfər üçün xüsusi gün var!")
+
+        for i, tebrik in enumerate(tebrikler, 1):
+            istifadechi = tebrik['istifadechi']
+            print(f"\n{i}. {istifadechi['ad']} {istifadechi['soyad']} - {tebrik['gun_nov']}")
+
+    def butun_istifadechiler(self):
+        """Bütün istifadəçiləri göstərir"""
+        if not self.istifadechiler:
+            print("\n📭 Sistemdə heç bir istifadəçi yoxdur.")
+            return
+
+        print(f"\n📋 Ümumi {len(self.istifadechiler)} istifadəçi:")
+        for i, istifadechi in enumerate(self.istifadechiler, 1):
+            xususi_gunler = len(istifadechi['xususi_gunler'])
+            print(f"{i}. {istifadechi['ad']} {istifadechi['soyad']} - Doğum günü: "
+                  f"{istifadechi['dogum_gunu']['gun']}/{istifadechi['dogum_gunu']['ay']}/"
+                  f"{istifadechi['dogum_gunu']['il']} - Xüsusi günlər: {xususi_gunler}")
+
+
+def main():
+    sistem = TebrikSistemi()
+
+    while True:
+        print("\n" + "=" * 50)
+        print("🎉 XÜSUSİ GÜNLƏR ÜÇÜN TƏBRİK SİSTEMİ")
+        print("=" * 50)
+        print("1. Yeni istifadəçi əlavə et")
+        print("2. Bugünkü təbrikləri göstər")
+        print("3. Təbrikləri avtomatik göndər")
+        print("4. Bütün istifadəçiləri göstər")
+        print("5. Çıxış")
+        print("-" * 50)
+
+        secim = input("Seçiminiz (1-5): ")
+
+        if secim == '1':
+            sistem.istifadechi_elave_et()
+        elif secim == '2':
+            sistem.gelen_tebrikleri_goster()
+        elif secim == '3':
+            tebrikler = sistem.bugunun_gunleri()
+            if tebrikler:
+                print(f"\n🚀 {len(tebrikler)} təbrik göndərilir...")
+                for tebrik in tebrikler:
+                    sistem.tebrik_gonder(tebrik)
+                print("\n✅ Bütün təbriklər uğurla göndərildi!")
+            else:
+                print("\n📭 Bu gün təbrik ediləcək heç kim yoxdur.")
+        elif secim == '4':
+            sistem.butun_istifadechiler()
+        elif secim == '5':
+            print("\n👋 Proqramdan çıxılır... Sağolun!")
+            break
+        else:
+            print("\n❌ Yanlış seçim! Zəhmət olmasa 1-5 arası rəqəm daxil edin.")
+
+
+if __name__ == "__main__":
+
+    bugun = date.today()
+    print(f"📅 Bugün: {bugun.strftime('%d/%m/%Y')}")
+
+
+    main()
